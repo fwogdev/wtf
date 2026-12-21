@@ -579,8 +579,9 @@ function library:Load(opts)
                 local name = options.name
                 local flag = options.flag or nil
                 local callback = options.callback or function() end
+                local enabled = options.enabled and true or false
 
-                local toggled = false
+                local toggled = enabled
                 local mouseOver = false
 
                 local toggle = utility.create("TextButton", {
@@ -596,7 +597,7 @@ function library:Load(opts)
                 local icon = utility.create("Frame", {
                     ZIndex = 6,
                     Size = UDim2.new(0, 10, 0, 10),
-                    BackgroundColor3 = theme.ToggleDisabled,
+                    BackgroundColor3 = toggled and theme.ToggleEnabled or theme.ToggleDisabled,
                     Parent = toggle
                 })
                 
@@ -613,12 +614,20 @@ function library:Load(opts)
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     FontSize = Enum.FontSize.Size12,
                     TextSize = 12,
-                    TextColor3 = theme.DisabledText,
+                    TextColor3 = toggled and theme.EnabledText or theme.DisabledText,
                     Text = name,
                     Font = Enum.Font.Gotham,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = icon
                 })
+
+                if toggled then
+                    callback(toggled)
+                end
+
+                if flag then
+                    library.flags[flag] = toggled
+                end
 
                 local function toggleToggle()
                     toggled = not toggled
@@ -652,10 +661,16 @@ function library:Load(opts)
                 local toggleTypes = {}
                 toggleTypes = utility.format_table(toggleTypes)
 
-                function toggleTypes:Toggle(bool)
+                function toggleTypes:SetToggle(bool)
+                    bool = bool and true or false
+
                     if toggled ~= bool then
                         toggleToggle()
                     end
+                end
+
+                function toggleTypes:Toggle(bool)
+                    toggleTypes:SetToggle(bool)
                 end
 
                 function toggleTypes:Hide()
@@ -1111,111 +1126,85 @@ function library:Load(opts)
                 local dropdownTypes = {}
                 dropdownTypes = utility.format_table(dropdownTypes)
 
-                function dropdownTypes:Set(opt)
-                    if opt ~= nil then
-                        if not multiChoice then
-                            local optionExists = false
+                function dropdownTypes:SetSelection(opt)
+                    local function paint(text, enabled)
+                        utility.tween(value, {0.2}, {TextTransparency = 1}, function()
+                            value.TextColor3 = enabled and theme.EnabledText or theme.DisabledText
+                            value.Text = text
+                            utility.tween(value, {0.2}, {TextTransparency = 0})
+                        end)
+                    end
 
-                            for i, v in next, contentTable do
-                                if v == opt then
-                                    optionExists = true
-                                end
+                    if not multiChoice then
+                        if opt ~= nil and not optionInstances[opt] then
+                            return
+                        end
+
+                        curValue = opt
+
+                        for i2, v2 in next, contentHolder:GetChildren() do
+                            if v2:IsA("TextButton") then
+                                utility.tween(v2, {0.2}, {TextColor3 = theme.DisabledText})
                             end
-        
-                            local option = optionInstances[opt]
+                        end
 
-                            if optionExists then
-                                curValue = opt
+                        if opt ~= nil then
+                            utility.tween(optionInstances[opt], {0.2}, {TextColor3 = theme.EnabledText})
+                            paint(opt, true)
+                        else
+                            paint("NONE", false)
+                        end
 
-                                for i2, v2 in next, contentHolder:GetChildren() do
-                                    if v2:IsA("TextButton") then
-                                        v2.TextColor3 = theme.DisabledText
+                        if flag then
+                            library.flags[flag] = opt
+                        end
+
+                        callback(opt)
+                    else
+                        local newChosen = {}
+
+                        if opt ~= nil then
+                            if typeof(opt) == "table" then
+                                for i, v in next, opt do
+                                    if optionInstances[v] and not table.find(newChosen, v) then
+                                        table.insert(newChosen, v)
                                     end
                                 end
-
-                                utility.tween(option, {0.2}, {TextColor3 = theme.EnabledText})
-
-                                utility.tween(value, {0.2}, {TextTransparency = 1}, function()
-                                    value.TextColor3 = theme.EnabledText
-                                    value.Text = opt
-                                    utility.tween(value, {0.2}, {TextTransparency = 0})
-                                end)
-
-                                if flag then
-                                    library.flags[flag] = opt
-                                end
-
-                                callback(opt)
+                            elseif optionInstances[opt] then
+                                table.insert(newChosen, opt)
+                            else
+                                return
                             end
-                        else
-                            if typeof(opt) == "table" then
-                                chosen = opt
-
-                                for i,v in next, chosen do
-                                    utility.tween(optionInstances[v], {0.2}, {TextColor3 = theme.EnabledText})
-                                end
-                            else 
-                                if not table.find(chosen, opt) then
-                                    table.insert(chosen, opt)
-
-                                    utility.tween(optionInstances[opt], {0.2}, {TextColor3 = theme.EnabledText})
-                                end
-                            end
-
-                            utility.tween(value, {0.2}, {TextTransparency = 1}, function()
-                                value.TextColor3 = theme.EnabledText
-                                value.Text = table.concat(chosen, ", ")
-                                utility.tween(value, {0.2}, {TextTransparency = 0})
-                            end)
-
-                            if flag then
-                                library.flags[flag] = chosen
-                            end
-
-                            callback(chosen)
                         end
-                    else
-                        if not multiChoice then
-                            curValue = nil
-                            for i2, v2 in next, contentHolder:GetChildren() do
-                                if v2:IsA("TextButton") then
-                                    utility.tween(v2, {0.2}, {TextColor3 = theme.DisabledText})
-                                end
-                            end
 
-                            utility.tween(value, {0.2}, {TextTransparency = 1}, function()
-                                value.TextColor3 = theme.DisabledText
-                                value.Text = "NONE"
-                                utility.tween(value, {0.2}, {TextTransparency = 0})
-                            end)
-
-                            if flag then
-                                library.flags[flag] = nil
-                            end
-
-                            callback(nil)
-                        else
-                            chosen = {}
-
-                            for i2, v2 in next, contentHolder:GetChildren() do
-                                if v2:IsA("TextButton") then
-                                    v2.TextColor3 = theme.DisabledText
-                                end
-                            end
-
-                            utility.tween(value, {0.2}, {TextTransparency = 1}, function()
-                                value.TextColor3 = theme.DisabledText
-                                value.Text = "NONE"
-                                utility.tween(value, {0.2}, {TextTransparency = 0})
-                            end)
-
-                            if flag then
-                                library.flags[flag] = chosen
-                            end
-
-                            callback(chosen)
+                        for i = #chosen, 1, -1 do
+                            chosen[i] = nil
                         end
+
+                        for i, v in next, newChosen do
+                            table.insert(chosen, v)
+                        end
+
+                        for name, option in next, optionInstances do
+                            utility.tween(option, {0.2}, {TextColor3 = table.find(chosen, name) and theme.EnabledText or theme.DisabledText})
+                        end
+
+                        if #chosen > 0 then
+                            paint(table.concat(chosen, ", "), true)
+                        else
+                            paint("NONE", false)
+                        end
+
+                        if flag then
+                            library.flags[flag] = chosen
+                        end
+
+                        callback(chosen)
                     end
+                end
+
+                function dropdownTypes:Set(opt)
+                    dropdownTypes:SetSelection(opt)
                 end
 
                 function dropdownTypes:Add(opt)
@@ -1688,7 +1677,7 @@ function library:Load(opts)
 
                 local keyChosen = default
                 local mouseOver = false
-                local toggled = false
+                local toggled = options.enabled and true or false
 
                 if keybindFlag then
                     library.flags[keybindFlag] = default
@@ -1753,7 +1742,7 @@ function library:Load(opts)
                 local icon = utility.create("Frame", {
                     ZIndex = 6,
                     Size = UDim2.new(0, 10, 0, 10),
-                    BackgroundColor3 = theme.ToggleDisabled,
+                    BackgroundColor3 = toggled and theme.ToggleEnabled or theme.ToggleDisabled,
                     Parent = toggleKeybind
                 })
                 
@@ -1770,12 +1759,20 @@ function library:Load(opts)
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     FontSize = Enum.FontSize.Size12,
                     TextSize = 12,
-                    TextColor3 = theme.DisabledText,
+                    TextColor3 = toggled and theme.EnabledText or theme.DisabledText,
                     Text = name,
                     Font = Enum.Font.Gotham,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = icon
                 })
+
+                if toggled then
+                    toggleCallback(toggled)
+                end
+
+                if toggleFlag then
+                    library.flags[toggleFlag] = toggled
+                end
                 
                 local value = utility.create("TextButton", {
                     ZIndex = 6,
@@ -1875,10 +1872,16 @@ function library:Load(opts)
                 local toggleKeybindTypes = {}
                 toggleKeybindTypes = utility.format_table(toggleKeybindTypes)
 
-                function toggleKeybindTypes:Toggle(bool)
+                function toggleKeybindTypes:SetToggle(bool)
+                    bool = bool and true or false
+
                     if toggled ~= bool then
                         toggleToggle()
                     end
+                end
+
+                function toggleKeybindTypes:Toggle(bool)
+                    toggleKeybindTypes:SetToggle(bool)
                 end
 
                 function toggleKeybindTypes:Set(newKey)
@@ -2276,6 +2279,7 @@ function library:Load(opts)
                 local toggleFlag = options.toggleFlag or nil
                 local colorPickerCallback = options.colorPickerCallback or function() end
                 local toggleCallback = options.toggleCallback or function() end
+                local enabled = options.enabled and true or false
 
                 local open = false
                 local hue, sat, val = default:ToHSV()
@@ -2289,7 +2293,7 @@ function library:Load(opts)
                     library.flags[colorPickerFlag] = default
                 end
 
-                local toggled = false
+                local toggled = enabled
                 local mouseOver = false
 
                 local toggleColorPicker = utility.create("TextButton", {
@@ -2305,7 +2309,7 @@ function library:Load(opts)
                 local icon = utility.create("Frame", {
                     ZIndex = 6,
                     Size = UDim2.new(0, 10, 0, 10),
-                    BackgroundColor3 = theme.ToggleDisabled,
+                    BackgroundColor3 = toggled and theme.ToggleEnabled or theme.ToggleDisabled,
                     Parent = toggleColorPicker
                 })
                 
@@ -2322,12 +2326,20 @@ function library:Load(opts)
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     FontSize = Enum.FontSize.Size12,
                     TextSize = 12,
-                    TextColor3 = theme.DisabledText,
+                    TextColor3 = toggled and theme.EnabledText or theme.DisabledText,
                     Text = name,
                     Font = Enum.Font.Gotham,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = icon
                 })
+
+                if toggled then
+                    toggleCallback(toggled)
+                end
+
+                if toggleFlag then
+                    library.flags[toggleFlag] = toggled
+                end
 
                 local function toggleToggle()
                     toggled = not toggled
@@ -2615,10 +2627,16 @@ function library:Load(opts)
                 local toggleColorPickerTypes = {}
                 toggleColorPickerTypes = utility.format_table(toggleColorPickerTypes)
 
-                function toggleColorPickerTypes:Toggle(bool)
+                function toggleColorPickerTypes:SetToggle(bool)
+                    bool = bool and true or false
+
                     if toggled ~= bool then
-                        toggleColorPickerTypes()
+                        toggleToggle()
                     end
+                end
+
+                function toggleColorPickerTypes:Toggle(bool)
+                    toggleColorPickerTypes:SetToggle(bool)
                 end
                 
                 function toggleColorPickerTypes:SetRGB(color)
