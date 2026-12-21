@@ -702,7 +702,7 @@ function library:Load(opts)
                     FontSize = Enum.FontSize.Size12,
                     TextSize = 12,
                     TextColor3 = theme.TextColor,
-                    Text = "",
+                    Text = default,
                     Font = Enum.Font.Gotham,
                     PlaceholderText = placeholder,
                     Parent = sectionContent
@@ -878,6 +878,12 @@ function library:Load(opts)
 
                     fill.Size = UDim2.new((value - min) / (max - min), 0, 1, 0)
                     title.Text = name .. ": " .. value .. valueType
+
+                    if flag then
+                        library.flags[flag] = value
+                    end
+
+                    callback(value)
                 end
 
                 function sliderTypes:Hide()
